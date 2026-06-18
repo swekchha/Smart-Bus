@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="page-header flex justify-between items-center">
+    <div>
+        <h1>User Management</h1>
+        <p>Manage driver and admin accounts</p>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('add-user-modal')">+ Add User</button>
+</div>
+
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr><th>Username</th><th>Role</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td><strong>{{ u['username'] }}</strong></td>
+                <td><span class="badge badge-{{ u['role'] }}">{{ u['role'] }}</span></td>
+                <td>
+                    {% if u['username'] != session.user %}
+                    <form method="POST" action="{{ url_for('delete_user', user_id=u['id']) }}"
+                          onsubmit="return confirm('Remove {{ u['username'] }}?')">
+                        <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                    </form>
+                    {% else %}
+                    <span class="text-muted">(you)</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal-overlay" id="add-user-modal">
+    <div class="modal">
+        <div class="modal-title">Add User</div>
+        <form method="POST" action="{{ url_for('add_user') }}">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Username *</label>
+                    <input name="username" placeholder="e.g. driver1" required>
+                </div>
+                <div class="form-group">
+                    <label>Password *</label>
+                    <input name="password" type="password" placeholder="Password" required>
+                </div>
+                <div class="form-group">
+                    <label>Role</label>
+                    <select name="role">
+                        <option value="driver">Driver</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" onclick="closeModal('add-user-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create User</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}Attendance History{% endblock %}
+{% block content %}
+<div class="page-header flex justify-between items-center">
+    <div>
+        <h1>Attendance History</h1>
+        <p>Full record of all attendance sessions</p>
+    </div>
+    <a href="{{ url_for('export_attendance') }}" class="btn btn-ghost">⬇ Export CSV</a>
+</div>
+
+{% if dates %}
+<div class="card mb-4">
+    <div class="card-title">Filter by Date</div>
+    <div class="flex gap-2" style="flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm active-filter" onclick="filterDate('all')">All Dates</button>
+        {% for d in dates %}
+        <button class="btn btn-ghost btn-sm" onclick="filterDate('{{ d }}')">{{ d }}</button>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if records %}
+<div class="table-wrap">
+    <table id="history-table">
+        <thead>
+            <tr>
+                <th>Student</th>
+                <th>Grade</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Bus Stop</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in records %}
+            <tr data-date="{{ r['date'] }}">
+                <td><strong>{{ r['name'] }}</strong></td>
+                <td style="color:var(--text-muted)">{{ r['grade'] or '—' }}</td>
+                <td style="font-size:0.82rem;color:var(--text-muted)">{{ r['date'] }}</td>
+                <td><span class="badge badge-{{ r['status']|lower }}">{{ r['status'] }}</span></td>
+                <td style="font-size:0.85rem">{{ r['nearest_stop'] or '—' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state card">
+    <div style="font-size:2rem">📋</div>
+    <p>No attendance records yet.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterDate(date) {
+    document.querySelectorAll('#history-table tbody tr').forEach(row => {
+        row.style.display = (date === 'all' || row.dataset.date === date) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

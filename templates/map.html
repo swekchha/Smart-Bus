@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+{% block title %}Bus Route{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Today's Bus Route</h1>
+    <p>Optimized pickup order for present students</p>
+</div>
+
+<div id="route-error" class="card" style="display:none;border-color:var(--danger)">
+    <p style="color:var(--danger)" id="error-msg"></p>
+    <a href="{{ url_for('attendance') }}" class="btn btn-ghost" style="margin-top:12px">Take Attendance First</a>
+</div>
+
+<div id="route-content" style="display:none">
+    <div class="stats-grid mb-6">
+        <div class="stat-card">
+            <div class="stat-value stat-accent" id="stat-students">—</div>
+            <div class="stat-label">Present Students</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" style="color:var(--warning)" id="stat-stops">—</div>
+            <div class="stat-label">Unique Stops</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value stat-success" id="stat-dist">—</div>
+            <div class="stat-label">Route Distance</div>
+        </div>
+        <div class="stat-card" style="border-color:rgba(167,139,250,0.3);background:rgba(167,139,250,0.05)">
+            <div class="stat-value" style="color:#a78bfa" id="stat-saved">—</div>
+            <div class="stat-label">Miles Saved Today 🎉</div>
+        </div>
+    </div>
+
+    <div class="card mb-4" style="padding:0">
+        <div id="map"></div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">Pickup Order</div>
+        <div id="stop-list"></div>
+    </div>
+</div>
+
+<div id="route-loading" class="empty-state card">
+    <div style="font-size:2rem">🗺️</div>
+    <p>Loading route…</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const SCHOOL = { lat: 37.4915, lng: -121.9390 };
+const ORS_KEY = '{{ ors_key }}';
+const KM_TO_MILES = 0.621371;
+
+async function getRoadRoute(coords) {
+    try {
+        const res = await fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson', {
+            method: 'POST',
+            headers: {
+                'Authorization': ORS_KEY,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ coordinates: coords })
+        });
+        const data = await res.json();
+        if (data.features && data.features[0]) {
+            const feature     = data.features[0];
+            const routeCoords = feature.geometry.coordinates.map(c => [c[1], c[0]]);
+            const distanceKm  = feature.properties.summary.distance / 1000;
+            const durationMin = Math.round(feature.properties.summary.duration / 60);
+            return { routeCoords, distanceKm, durationMin };
+        }
+    } catch (e) {
+        console.warn('ORS routing failed, falling back to straight lines:', e);
+    }
+    return { routeCoords: coords.map(c => [c[1], c[0]]), distanceKm: null, durationMin: null };
+}
+
+fetch('/api/bus_route')
+    .then(r => r.json())
+    .then(async data => {
+        document.getElementById('route-loading').style.display = 'none';
+
+        if (data.error) {
+            document.getElementById('error-msg').textContent = data.error;
+            document.getElementById('route-error').style.display = 'block';
+            return;
+        }
+
+        document.getElementById('route-content').style.display = 'block';
+
+        const students    = data.students;
+        const absentCount = data.absent_count || 0;
+
+        // Group students by stop
+        const stopGroups = {};
+        students.forEach(s => {
+            const key = s.nearest_stop;
+            if (!stopGroups[key]) {
+                stopGroups[key] = {
+                    stop: s.nearest_stop,
+                    address: s.address,
+                    lat: parseFloat(s.latitude),
+                    lng: parseFloat(s.longitude),
+                    names: []
+                };
+            }
+            stopGroups[key].names.push(s.name);
+        });
+
+        const groupedStops = Object.values(stopGroups);
+
+        // ORS expects [lng, lat]
+        const orsCoords = [
+            [SCHOOL.lng, SCHOOL.lat],
+            ...groupedStops.map(g => [g.lng, g.lat])
+        ];
+
+        const route = await getRoadRoute(orsCoords);
+
+        // Stats
+        let fallbackDistKm = 0;
+        students.forEach(s => fallbackDistKm += (s.distance_from_prev_km || 0));
+
+        const distKm      = route.distanceKm || fallbackDistKm;
+        const distMiles   = distKm * KM_TO_MILES;
+        const avgStopDist = groupedStops.length > 0 ? distKm / groupedStops.length : 0;
+        const savedMiles  = (avgStopDist * absentCount) * KM_TO_MILES;
+
+        document.getElementById('stat-students').textContent = students.length;
+        document.getElementById('stat-stops').textContent    = groupedStops.length;
+        document.getElementById('stat-dist').textContent     = distMiles.toFixed(1) + ' mi'
+            + (route.durationMin ? ` · ${route.durationMin} min` : '');
+        document.getElementById('stat-saved').textContent    = savedMiles > 0
+            ? '~' + savedMiles.toFixed(1) + ' mi' : '—';
+
+        // Map
+        const map = L.map('map').setView([SCHOOL.lat, SCHOOL.lng], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        const schoolIcon = L.divIcon({ html: '🏫', className: '', iconSize: [30, 30] });
+        const busIcon    = L.divIcon({ html: '🚏', className: '', iconSize: [26, 26] });
+
+        L.marker([SCHOOL.lat, SCHOOL.lng], { icon: schoolIcon })
+            .addTo(map)
+            .bindPopup('<strong>🏫 School</strong><br>Starting point');
+
+        groupedStops.forEach((group, i) => {
+            const namesHtml = group.names.map(n => `👤 ${n}`).join('<br>');
+            const plural    = group.names.length > 1 ? `${group.names.length} students` : '1 student';
+            L.marker([group.lat, group.lng], { icon: busIcon })
+                .addTo(map)
+                .bindPopup(`
+                    <strong>Stop ${i+1}: ${group.stop}</strong>
+                    <br><span style="color:#888;font-size:12px">${plural}</span>
+                    <br><br>${namesHtml}
+                    <br><br><small style="color:#888">${group.address}</small>
+                `);
+        });
+
+        // Road following route line
+        L.polyline(route.routeCoords, {
+            color: '#4f8ef7',
+            weight: 4,
+            opacity: 0.9
+        }).addTo(map);
+
+        // Auto zoom to fit entire route
+        const allPoints = [[SCHOOL.lat, SCHOOL.lng], ...groupedStops.map(g => [g.lat, g.lng])];
+        map.fitBounds(L.latLngBounds(allPoints).pad(0.15));
+
+        // Pickup list
+        const list = document.getElementById('stop-list');
+        groupedStops.forEach((group, i) => {
+            const namesList = group.names.join(', ');
+            const plural    = group.names.length > 1 ? `${group.names.length} students` : '1 student';
+            list.innerHTML += `
+                <div style="display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-bottom:1px solid var(--border)">
+                    <div style="width:28px;height:28px;border-radius:50%;background:var(--accent-dim);color:var(--accent);
+                                display:grid;place-items:center;font-weight:700;font-size:0.8rem;flex-shrink:0;margin-top:2px">
+                        ${i+1}
+                    </div>
+                    <div>
+                        <div style="font-weight:600;margin-bottom:2px">
+                            ${group.stop}
+                            <span style="font-size:0.75rem;color:var(--text-muted);font-weight:400">(${plural})</span>
+                        </div>
+                        <div style="font-size:0.88rem;margin-bottom:4px;color:var(--text)">${namesList}</div>
+                        <div style="font-size:0.78rem;color:var(--text-muted)">${group.address}</div>
+                    </div>
+                </div>`;
+        });
+
+        if (absentCount > 0) {
+            list.innerHTML += `
+                <div style="margin-top:16px;padding:12px 16px;background:rgba(167,139,250,0.08);
+                            border:1px solid rgba(167,139,250,0.25);border-radius:8px;
+                            font-size:0.82rem;color:#a78bfa">
+                    🎉 ${absentCount} absent student${absentCount > 1 ? 's' : ''} removed —
+                    saving approximately ${savedMiles.toFixed(1)} miles vs a fixed full route.
+                </div>`;
+        }
+    })
+    .catch(() => {
+        document.getElementById('route-loading').style.display = 'none';
+        document.getElementById('error-msg').textContent = 'Failed to load route. Please try again.';
+        document.getElementById('route-error').style.display = 'block';
+    });
+</script>
+{% endblock %}

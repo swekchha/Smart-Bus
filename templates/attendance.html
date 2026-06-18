@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block title %}Take Attendance{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>Attendance</h1>
+    <p>{{ today }} · Pre-filled from parent responses — adjust as needed</p>
+</div>
+
+{% if already_taken %}
+<div class="card" style="border-color:var(--warning)">
+    <p style="color:var(--warning)">⚠️ Attendance already recorded for today.</p>
+    <div class="flex gap-3" style="margin-top:14px">
+        <a href="{{ url_for('attendance_history') }}" class="btn btn-ghost">View History</a>
+        <a href="{{ url_for('bus_route') }}" class="btn btn-primary">View Bus Route →</a>
+    </div>
+</div>
+{% elif not students %}
+<div class="empty-state card">
+    <div style="font-size:2rem">👥</div>
+    <p>No students registered. <a href="{{ url_for('students') }}" style="color:var(--accent)">Add students first.</a></p>
+</div>
+{% else %}
+
+<!-- Legend -->
+<div class="card mb-4" style="padding:14px 20px">
+    <div class="flex gap-3 items-center" style="flex-wrap:wrap">
+        <span style="font-size:0.82rem;color:var(--text-muted)">Pre-filled from parent responses:</span>
+        <span class="pill pill-riding">🚌 Green = parent confirmed riding (default)</span>
+        <span class="pill pill-not-riding">❌ Red = parent cancelled</span>
+        <span style="font-size:0.8rem;color:var(--text-muted)">You can still override below.</span>
+    </div>
+</div>
+
+<form method="POST" action="{{ url_for('attendance') }}">
+    <div class="card mb-4">
+        <div class="flex justify-between items-center mb-4">
+            <div class="card-title" style="margin-bottom:0">
+                Students (<span id="count">0</span> of {{ students|length }} marked present)
+            </div>
+            <div class="flex gap-2">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="markAll(true)">All Present</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="markAll(false)">All Absent</button>
+            </div>
+        </div>
+
+        <div class="attendance-grid">
+            {% for s in students %}
+            {% set ns = notif_status.get(s['id'], 'riding') %}
+            {% set pre_checked = ns != 'not_riding' %}
+            <label class="attendance-card {% if pre_checked %}checked{% endif %}" id="card-{{ s['id'] }}">
+                <input type="checkbox" name="present" value="{{ s['id'] }}"
+                       {% if pre_checked %}checked{% endif %}
+                       onchange="toggleCard(this, 'card-{{ s['id'] }}')">
+                <div class="checkmark" id="check-{{ s['id'] }}">{% if pre_checked %}✓{% endif %}</div>
+                <div class="student-info">
+                    <div class="sname">{{ s['name'] }}</div>
+                    <div class="saddr">{{ s['address'][:38] }}{% if s['address']|length > 38 %}…{% endif %}</div>
+                    {% if ns == 'not_riding' %}
+                    <div style="font-size:0.72rem;color:var(--danger);margin-top:3px">❌ Parent cancelled</div>
+                    {% elif ns == 'riding' %}
+                    <div style="font-size:0.72rem;color:var(--success);margin-top:3px">🚌 Riding (default)</div>
+                    {% endif %}
+                </div>
+            </label>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="flex gap-3">
+        <button type="submit" class="btn btn-success">Save Attendance →</button>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-ghost">Cancel</a>
+    </div>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleCard(checkbox, cardId) {
+    const card = document.getElementById(cardId);
+    const check = card.querySelector('.checkmark');
+    if (checkbox.checked) { card.classList.add('checked'); check.textContent = '✓'; }
+    else { card.classList.remove('checked'); check.textContent = ''; }
+    updateCount();
+}
+function updateCount() {
+    document.getElementById('count').textContent =
+        document.querySelectorAll('input[name=present]:checked').length;
+}
+function markAll(present) {
+    document.querySelectorAll('input[name=present]').forEach(cb => {
+        cb.checked = present;
+        toggleCard(cb, cb.closest('.attendance-card').id);
+    });
+}
+// Init count
+document.addEventListener('DOMContentLoaded', updateCount);
+</script>
+{% endblock %}

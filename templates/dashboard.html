@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-header flex justify-between items-center">
+    <div>
+        <h1>Dashboard</h1>
+        <p>{{ today }} · Overview of today's operations</p>
+    </div>
+    {% if not attendance_taken %}
+    <a href="{{ url_for('attendance') }}" class="btn btn-primary">Take Attendance →</a>
+    {% else %}
+    <a href="{{ url_for('bus_route') }}" class="btn btn-success">View Bus Route →</a>
+    {% endif %}
+</div>
+
+<!-- Attendance stats -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-value stat-accent">{{ total_students }}</div>
+        <div class="stat-label">Total Students</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value stat-success">{{ present_today }}</div>
+        <div class="stat-label">Present Today</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--danger)">{{ absent_today }}</div>
+        <div class="stat-label">Absent Today</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--warning)">
+            {% if total_students > 0 %}{{ ((present_today / total_students) * 100)|int }}%{% else %}—{% endif %}
+        </div>
+        <div class="stat-label">Attendance Rate</div>
+    </div>
+</div>
+
+<!-- Notification status banner -->
+{% if notifications_sent %}
+<div class="notif-banner">
+    <div class="notif-banner-left">
+        <span class="notif-icon">📱</span>
+        <div>
+            <div class="notif-title">Parent notifications sent</div>
+            <div class="notif-sub">
+                <span class="pill pill-riding">🚌 {{ riding_count }} riding</span>
+                <span class="pill pill-not-riding">❌ {{ not_riding_count }} cancelled</span>
+                {% if not past_deadline and mins_until_deadline is not none %}
+                <span class="pill pill-deadline">⏱ {{ mins_until_deadline }} min until deadline</span>
+                {% elif past_deadline %}
+                <span class="pill pill-past">🔒 Deadline passed</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <a href="{{ url_for('notifications') }}" class="btn btn-ghost btn-sm">View Details →</a>
+</div>
+{% else %}
+<div class="notif-banner notif-banner-warn">
+    <div class="notif-banner-left">
+        <span class="notif-icon">💬</span>
+        <div>
+            <div class="notif-title">Parents not notified yet</div>
+            <div class="notif-sub">Send opt-out SMS so parents can cancel tonight</div>
+        </div>
+    </div>
+    <a href="{{ url_for('notifications') }}" class="btn btn-primary btn-sm">Set Up →</a>
+</div>
+{% endif %}
+
+<!-- Recent activity -->
+<div class="card">
+    <div class="card-title">Recent Activity</div>
+    {% if recent %}
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Student</th><th>Date</th><th>Status</th><th>Bus Stop</th></tr></thead>
+            <tbody>
+                {% for r in recent %}
+                <tr>
+                    <td>{{ r['name'] }}</td>
+                    <td style="color:var(--text-muted);font-size:0.82rem">{{ r['date'] }}</td>
+                    <td><span class="badge badge-{{ r['status']|lower }}">{{ r['status'] }}</span></td>
+                    <td style="font-size:0.85rem">{{ r['nearest_stop'] or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div style="font-size:2rem">📋</div>
+        <p>No records yet. <a href="{{ url_for('attendance') }}" style="color:var(--accent)">Take today's attendance.</a></p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

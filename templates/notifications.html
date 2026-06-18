@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-header flex justify-between items-center">
+    <div>
+        <h1>Parent Notifications</h1>
+        <p>{{ today }} · Opt-out SMS system — no reply means riding</p>
+    </div>
+</div>
+
+<!-- Step 1: Set departure time -->
+<div class="card mb-4 {% if departure_time %}card-done{% endif %}">
+    <div class="step-header">
+        <div class="step-num {% if departure_time %}step-done{% endif %}">{% if departure_time %}✓{% else %}1{% endif %}</div>
+        <div>
+            <div class="step-title">Set today's departure time</div>
+            <div class="step-sub">The SMS deadline will be 45 minutes before this</div>
+        </div>
+        {% if departure_time %}
+        <div class="step-value">🕐 {{ departure_time }} · Deadline {{ deadline.strftime('%I:%M %p') if deadline }}</div>
+        {% endif %}
+    </div>
+    {% if not departure_time %}
+    <form method="POST" action="{{ url_for('set_departure_time') }}" class="flex gap-3 items-center" style="margin-top:16px">
+        <div class="form-group" style="flex:1">
+            <label>Bus departure time</label>
+            <input type="time" name="departure_time" value="08:00" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:20px">Set Time</button>
+    </form>
+    {% else %}
+    <form method="POST" action="{{ url_for('set_departure_time') }}" class="flex gap-3 items-center" style="margin-top:12px">
+        <input type="time" name="departure_time" value="{{ departure_time }}" required>
+        <button type="submit" class="btn btn-ghost btn-sm">Update</button>
+    </form>
+    {% endif %}
+</div>
+
+<!-- Step 2: Send SMS -->
+<div class="card mb-4 {% if not departure_time %}card-disabled{% endif %}">
+    <div class="step-header">
+        <div class="step-num {% if status_list and status_list[0]['sms_sent'] %}step-done{% endif %}">
+            {% if status_list | selectattr('sms_sent') | list %}✓{% else %}2{% endif %}
+        </div>
+        <div>
+            <div class="step-title">Send opt-out SMS to parents</div>
+            <div class="step-sub">Parents who want to cancel just reply NO or tap the cancel link. Everyone else rides by default.</div>
+        </div>
+    </div>
+
+    {% if departure_time %}
+        {% if past_deadline %}
+        <div class="deadline-passed">🔒 Deadline passed — responses are locked</div>
+        {% else %}
+        <div class="sms-preview">
+            <div class="sms-bubble">
+                <p>Hi! 👋 This is SmartBus.</p><br>
+                <p>[Student Name] is scheduled for bus pickup tomorrow at {{ departure_time }}.</p><br>
+                <p>✅ Nothing to do if riding — we'll pick them up automatically.</p><br>
+                <p>❌ Not riding? Cancel before {{ deadline.strftime("%I:%M %p") if deadline }}:</p>
+                <p style="color:#4f8ef7">[your cancel link]</p><br><p>— SmartBus 🚌</p>
+            </div>
+            <div class="sms-label">Message preview</div>
+        </div>
+        <form method="POST" action="{{ url_for('send_notifications') }}" style="margin-top:16px">
+            <button type="submit" class="btn btn-primary">
+                📱 Send SMS to All Parents
+            </button>
+            <span class="text-muted" style="margin-left:12px">Demo mode — prints to terminal, no real SMS sent</span>
+        </form>
+        {% endif %}
+    {% else %}
+    <p class="text-muted" style="margin-top:12px">Set departure time first ↑</p>
+    {% endif %}
+</div>
+
+<!-- Step 3: Live response board -->
+<div class="card">
+    <div class="step-header" style="margin-bottom:16px">
+        <div class="step-num">3</div>
+        <div>
+            <div class="step-title">Live response board</div>
+            <div class="step-sub">Updates as parents respond. Green = riding, Red = cancelled.</div>
+        </div>
+        <div class="flex gap-2" style="margin-left:auto">
+            <span class="pill pill-riding">🚌 {{ status_list | selectattr('status','eq','riding') | list | length }} riding</span>
+            <span class="pill pill-not-riding">❌ {{ status_list | selectattr('status','eq','not_riding') | list | length }} cancelled</span>
+        </div>
+    </div>
+
+    {% if status_list %}
+    <div class="response-grid">
+        {% for s in status_list %}
+        <div class="response-card response-{{ s['status'] }}">
+            <div class="response-top">
+                <div>
+                    <div class="response-name">{{ s['name'] }}</div>
+                    <div class="response-grade">Grade {{ s['grade'] or '—' }} · {{ s['parent_contact'] or 'No contact' }}</div>
+                </div>
+                <div class="response-status-badge status-{{ s['status'] }}">
+                    {% if s['status'] == 'riding' %}🚌 Riding{% else %}❌ Cancelled{% endif %}
+                </div>
+            </div>
+
+            <div class="response-meta">
+                {% if s['sms_sent'] %}
+                    <span>📤 SMS sent {{ s['sms_sent_at'][:16] if s['sms_sent_at'] else '' }}</span>
+                {% else %}
+                    <span style="color:var(--text-muted)">SMS not sent yet</span>
+                {% endif %}
+                {% if s['responded_at'] %}
+                    · <span>Responded {{ s['responded_at'][:16] }}</span>
+                {% endif %}
+            </div>
+
+            <!-- Demo controls -->
+            <div class="response-actions">
+                {% if s['status'] == 'riding' and not past_deadline %}
+                <form method="POST" action="{{ url_for('demo_cancel', student_id=s['id']) }}">
+                    <button type="submit" class="btn btn-ghost btn-sm">Simulate Cancel</button>
+                </form>
+                {% elif s['status'] == 'not_riding' %}
+                <form method="POST" action="{{ url_for('undo_cancel', student_id=s['id']) }}">
+                    <button type="submit" class="btn btn-ghost btn-sm">Undo Cancel</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div style="font-size:2rem">👥</div>
+        <p>No students added yet.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

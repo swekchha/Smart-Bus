@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SmartBus{% endblock %} — SmartBus</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    {% if session.user %}
+    <nav class="sidebar">
+        <div class="sidebar-logo">
+            <span class="logo-icon">🚌</span>
+            <span class="logo-text">SmartBus</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                <span class="nav-icon">⬛</span> Dashboard
+            </a></li>
+            <li><a href="{{ url_for('students') }}" class="nav-link {% if request.endpoint == 'students' %}active{% endif %}">
+                <span class="nav-icon">👥</span> Students
+            </a></li>
+            <li><a href="{{ url_for('notifications') }}" class="nav-link {% if request.endpoint == 'notifications' %}active{% endif %}">
+                <span class="nav-icon">📱</span> Notifications
+            </a></li>
+            <li><a href="{{ url_for('attendance') }}" class="nav-link {% if request.endpoint == 'attendance' %}active{% endif %}">
+                <span class="nav-icon">✅</span> Attendance
+            </a></li>
+            <li><a href="{{ url_for('attendance_history') }}" class="nav-link {% if request.endpoint == 'attendance_history' %}active{% endif %}">
+                <span class="nav-icon">📋</span> History
+            </a></li>
+            <li><a href="{{ url_for('bus_route') }}" class="nav-link {% if request.endpoint == 'bus_route' %}active{% endif %}">
+                <span class="nav-icon">🗺️</span> Bus Route
+            </a></li>
+            {% if session.role == 'admin' %}
+            <li><a href="{{ url_for('manage_users') }}" class="nav-link {% if request.endpoint == 'manage_users' %}active{% endif %}">
+                <span class="nav-icon">🔑</span> Users
+            </a></li>
+            {% endif %}
+        </ul>
+        <div class="sidebar-footer">
+            <span class="user-badge">{{ session.role }}</span>
+            <span class="username">{{ session.user }}</span>
+            <a href="{{ url_for('logout') }}" class="logout-btn">Log out</a>
+        </div>
+    </nav>
+    {% endif %}
+
+    <main class="main-content {% if not session.user %}full-width{% endif %}">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-container">
+            {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">
+                {{ message }}
+                <button class="flash-close" onclick="this.parentElement.remove()">×</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

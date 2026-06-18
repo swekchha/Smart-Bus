@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<div class="login-page">
+    <div class="login-card">
+        <div class="login-logo">🚌</div>
+        <h1 class="login-title">SmartBus</h1>
+        <p class="login-sub">School bus routing & attendance system</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+        <div class="flash flash-{{ category }}" style="margin-bottom:16px">{{ message }}</div>
+        {% endfor %}
+        {% endwith %}
+
+        <form class="login-form" method="POST" action="/login">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input id="username" name="username" type="text" placeholder="Enter username" required autofocus>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" placeholder="Enter password" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Sign in →</button>
+        </form>
+        <p class="text-muted" style="margin-top:16px;text-align:center">Default: admin / admin123</p>
+    </div>
+</div>
+{% endblock %}
