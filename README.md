@@ -77,8 +77,26 @@ smart-bus/
 ```
 
 ## Screenshots
+<img width="975" height="520" alt="image" src="https://github.com/user-attachments/assets/552876c4-4ea6-4f1c-ad0f-c90d1f634f80" />
 
-> Add screenshots here after running the app locally
+<img width="975" height="601" alt="image" src="https://github.com/user-attachments/assets/1fc5288d-cfbb-41ed-98f5-b4a248a367a6" />
+
+<img width="975" height="548" alt="image" src="https://github.com/user-attachments/assets/14ac17bc-d684-48f1-9b96-3abf11f3769f" />
+
+<img width="975" height="529" alt="image" src="https://github.com/user-attachments/assets/95426e5d-1b9a-4edb-bf7d-321dd7bb3273" />
+
+<img width="975" height="644" alt="image" src="https://github.com/user-attachments/assets/376be54d-4640-45f6-9b72-90f1df7f144f" />
+
+<img width="975" height="636" alt="image" src="https://github.com/user-attachments/assets/ee013167-f671-4481-8162-4be8162144eb" />
+
+
+
+
+
+
+
+
+
 
 ## Future Improvements
 
